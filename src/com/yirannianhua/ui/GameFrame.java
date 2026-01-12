@@ -1,10 +1,32 @@
 package com.yirannianhua.ui;
 
 import javax.swing.*;
+import javax.swing.border.BevelBorder;
+import java.awt.event.ActionEvent;
+import java.awt.event.ActionListener;
+import java.awt.event.KeyEvent;
+import java.awt.event.KeyListener;
 import java.util.Random;
 
-public class GameFrame extends JFrame {
+public class GameFrame extends JFrame implements KeyListener {
     int[][] data = new int[4][4]; // 用来管理数据, 加载图片的时候根据二维数组的数据进行加载
+    String imgPath = "images/animal/animal3/";
+
+    // 用于保存当前空白格子的位置, 初始化为 0
+    int blackX = 0;
+    int blackY = 0;
+
+    // 保存当前操作步骤数
+    int step = 0;
+
+    // 正确坐标
+    int[][] win = {
+            {1,2,3,4},
+            {5,6,7,8},
+            {9,10,11,12},
+            {13,14,15,0}
+    };
+
     public GameFrame(){
         // 初始化窗口
         initFrame();
@@ -18,6 +40,7 @@ public class GameFrame extends JFrame {
         // 初始化图片
         initImage();
 
+        this.addKeyListener(this);
         // 显示界面
         this.setVisible(true);
     }
@@ -28,25 +51,51 @@ public class GameFrame extends JFrame {
         // 设置菜单的宽高
         menuBar.setSize(514, 20);
         // 创建一个选项
-        JMenu jMenu1 = new JMenu("功能");
-        JMenu jMenu2 = new JMenu("联系我们");
-        JMenu jMenu3 = new JMenu("充值入口");
+        JMenu functionMenu = new JMenu("功能");
+        JMenu contactMenu = new JMenu("联系我们");
 
         // 创建子选项
-        JMenuItem jMenuItem1 = new JMenuItem("重新游戏");
-        JMenuItem jMenuItem2 = new JMenuItem("选择难度");
-        JMenuItem jMenuItem3 = new JMenuItem("退出");
-        JMenuItem jMenuItem4 = new JMenuItem("一键通关");
+        JMenuItem replayGameItem = new JMenuItem("重新游戏");
+        JMenuItem reLoginItem = new JMenuItem("重新登录");
+        JMenuItem exitItem = new JMenuItem("退出");
+        JMenuItem accountItem = new JMenuItem("公众号");
         // 添加子选项
-        jMenu1.add(jMenuItem1);
-        jMenu1.add(jMenuItem2);
-        jMenu1.add(jMenuItem3);
-        jMenu1.add(jMenuItem4);
+        functionMenu.add(replayGameItem);
+        functionMenu.add(reLoginItem);
+        functionMenu.add(exitItem);
+        functionMenu.add(accountItem);
+
+
+        // 给每个子选项绑定事件
+        replayGameItem.addActionListener(e-> {
+            // 重玩游戏逻辑
+            System.out.println("重新游戏");
+            // 计数器清零
+            step = 0;
+            // 重新执行初始化操作
+            initData();
+            initImage();
+        });
+        reLoginItem.addActionListener(e -> {
+            // 重新登录逻辑
+            System.out.println("重新登录");
+            this.setVisible(false); // 重新加载登录窗口
+            new LoginFrame();
+        });
+        exitItem.addActionListener(e ->{
+            // 退出逻辑
+            System.out.println("关闭游戏");
+            System.exit(0);
+        });
+        accountItem.addActionListener(e->{
+            // 显示公众号逻辑
+            System.out.println("显示公众号");
+
+        });
 
         // 菜单添加主选项
-        menuBar.add(jMenu1);
-        menuBar.add(jMenu2);
-        menuBar.add(jMenu3);
+        menuBar.add(functionMenu);
+        menuBar.add(contactMenu);
         this.setJMenuBar(menuBar);
     }
     public void initFrame(){
@@ -76,6 +125,10 @@ public class GameFrame extends JFrame {
 
         // 将一维数组的值存储在二维数组中
         for (int i = 0; i < tempArr.length; i++) {
+            if(tempArr[i] == 0){
+                blackX = i / 4;
+                blackY = i % 4;
+            }
             data[i / 4][i % 4] = tempArr[i];
         }
     }
@@ -84,19 +137,164 @@ public class GameFrame extends JFrame {
 
     public void initImage(){
         System.out.println("加载图片");
+        // 首先清空原本的图片
+        this.getContentPane().removeAll();
+
+        // 之后判断是否胜利
+        if(isVictory()){
+            // 显示胜利
+            JLabel victoryImage = new JLabel(new ImageIcon("images/win.png"));
+            victoryImage.setBounds(203, 283, 197, 73);
+            this.getContentPane().add(victoryImage);
+        }
+
+        // 显示步数
+        JLabel stepNum = new JLabel("步数: " + step);
+        stepNum.setBounds(50, 30, 100, 20);
+        this.getContentPane().add(stepNum);
+
         for (int i = 0; i < 4; i++) {
             for (int j = 0; j < 4; j++) {
                 int num = data[i][j];
                 System.out.println("加载图片: " + "[" + i + ", " + j + "]");
                 // 创建一个 label 对象
-                JLabel jLabel = new JLabel(new ImageIcon("images/animal/animal3/" +
+                JLabel jLabel = new JLabel(new ImageIcon(imgPath +
                         num + ".jpg"));
                 // 指定图片位置
-                jLabel.setBounds(105 * j, 105 * i, 105, 105);
+                jLabel.setBounds(105 * j + 83, 105 * i + 134, 105, 105);
+                jLabel.setBorder(new BevelBorder(BevelBorder.RAISED));
                 // 将 label 添加到管理容器中
                 this.getContentPane().add(jLabel);
             }
         }
+        // 加载背景图片
+        JLabel background = new JLabel(new ImageIcon("images/background.png"));
+        background.setBounds(40, 40, 508, 560);
+        this.getContentPane().add(background);
+
+        // 刷新界面
+        this.getContentPane().repaint();
     }
 
+
+    @Override
+    public void keyTyped(KeyEvent e) {
+
+    }
+
+    /**
+     * 键盘按下不松开的时候调用这个方法, 临时显示正确答案
+     * @param e the event to be processed
+     */
+    @Override
+    public void keyPressed(KeyEvent e) {
+        int pressCode = e.getKeyCode();
+        System.out.println("按下了" + (char)pressCode + "键!");
+        switch(pressCode){
+            case 65 -> {
+                // 把界面中所有的图片都删除
+                this.getContentPane().removeAll();
+                // 加载第一张完整图片
+                JLabel add = new JLabel(new ImageIcon(imgPath + "all.jpg"));
+                add.setBounds(40, 40, 508, 560);
+                this.getContentPane().add(add);
+
+                // 加载背景图片
+                JLabel background = new JLabel(new ImageIcon("images/background.png"));
+                background.setBounds(40, 40, 508, 560);
+                this.getContentPane().add(background);
+
+                // 刷新界面
+                this.getContentPane().repaint();
+
+            }
+        }
+    }
+
+    @Override
+    public void keyReleased(KeyEvent e) {
+        // 左: 37, 上: 38, 右: 39, 下: 40
+        int code = e.getKeyCode();
+        System.out.println("按下了" + (char)code + "键!");
+        switch (code){
+            case 37 -> {
+                System.out.println("向左移动");
+                if(blackY == 3){
+                    return; // 防止越界
+                }
+                data[blackX][blackY] = data[blackX][blackY + 1];
+                data[blackX][blackY + 1] = 0;
+                blackY++;
+                // 每移动一次, 就让计数器++
+                step++;
+                // 之后重新加载图片
+                initImage();
+            }
+            case 38 -> {
+                System.out.println("向上移动");
+                if(blackX == 3){
+                    return; // 防止越界
+                }
+                data[blackX][blackY] = data[blackX + 1][blackY];
+                data[blackX + 1][blackY] = 0;
+                blackX++;
+                // 每移动一次, 就让计数器++
+                step++;
+                // 之后重新加载图片
+                initImage();
+            }
+            case 39 -> {
+                System.out.println("向右移动");
+                if(blackY == 0){
+                    return; // 防止越界
+                }
+                data[blackX][blackY] = data[blackX][blackY - 1];
+                data[blackX][blackY - 1] = 0;
+                blackY--;
+                // 每移动一次, 就让计数器++
+                step++;
+                // 之后重新加载图片
+                initImage();
+            }
+            case 40 ->{
+                System.out.println("向下移动");
+                if(blackX == 0){
+                    return; // 防止越界
+                }
+                data[blackX][blackY] = data[blackX - 1][blackY];
+                data[blackX - 1][blackY] = 0;
+                blackX--;
+                // 每移动一次, 就让计数器++
+                step++;
+                // 之后重新加载图片
+                initImage();
+            }
+            case 65 -> {
+                initImage();
+            }
+            case 87 -> {
+                data = new int[][]{
+                        {1, 2, 3, 4},
+                        {5, 6, 7, 8},
+                        {9, 10, 11, 12},
+                        {13, 14, 15, 0}
+                };
+                initImage();
+            }
+            default -> {
+                System.out.println("无效输入");
+            }
+        }
+    }
+
+    public boolean isVictory(){
+        for (int i = 0; i < data.length; i++) {
+            for (int j = 0; j < data[i].length; j++) {
+                if(data[i][j] != win[i][j]){
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 }
